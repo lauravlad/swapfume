@@ -1216,3 +1216,10 @@ fieldset.choice legend { font-weight: 600; margin-bottom: 8px; }
 .compose-modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
 .needs-answer li { padding: 12px 14px; }
 .search-top { margin-right: -6px; }
+
+/* People to meet (migration 036) and the push-notification prompt. */
+.people-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 10px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+.person { display: grid; align-content: start; justify-items: center; text-align: center; gap: 4px; padding: 14px 10px; scroll-snap-align: start; margin: 0; }
+.person-link { display: grid; justify-items: center; gap: 6px; color: var(--ink); text-decoration: none; }
+.person .btn { margin-top: 6px; display: inline-flex; align-items: center; gap: 4px; }
+.push-card { border-style: dashed; }

@@ -78,6 +78,21 @@ Add `?demo=1` to any address (for example `https://swapfume.com/?demo=1`, or loc
   - **Server-sent emails:** `supabase/functions/notify-email` sends every activity email from a Database Webhook, so emails no longer depend on the other member's browser. The older `swap-email` and `activity-email` keep working alongside it; nothing is emailed twice.
   - **Community:** 4 tabs (Feed, Discover, Meetups, Giveaways — was "Pass & give") plus **More** (Friends, Groups, Saved, Search), so nothing hides off the edge on phones; Search is also in the top bar. Members with fewer than 3 friends land on Discover first. Discover has the post box, an **Ask the community a question** button and a **Needs an answer** list (questions with no replies yet).
 
+- **2026-12-10 (later):** **iPhone push notifications** and **People to meet** (branch `push-onboarding`, built on top of `gift-requests`).
+  - **Pushes:** the iPhone app shows a "Turn on notifications" card on Matches (never a prompt at launch). Once allowed, every new notice except likes buzzes the phone right away; tapping opens the right page. Switch under Me (only inside the app). Sent by the same `notify-email` function, straight to Apple (no Firebase). Migration 036 / `live-update/37_push_suggestions.sql`.
+  - **People to meet:** members with fewer than 3 friends see up to 6 members in their country on Matches, with shared taste first ("2 perfumes in common"), and an Add friend button.
+  - Tested: 036 on local Postgres (runs twice, 7 checks: suggestions, token rules, a phone moving to another account, nobody can read the token table); the push signature against a test key; the screens in demo mode, including a pretend iPhone (card → permission → registration → tapping a notification opens the page).
+
+## Turning on the push update (after the 2026-12-10 steps below)
+
+1. **Database:** SQL Editor → run `supabase/live-update/37_push_suggestions.sql`.
+2. **Merge** the `push-onboarding` branch (it includes `gift-requests`, so merging it alone is enough once 36 and 37 have run).
+3. **Apple push key** (once): developer.apple.com → Certificates, IDs & Profiles → **Keys** → **+** → name it "Swapfume push", tick **Apple Push Notifications service (APNs)** → Continue → Register → **Download** the `.p8` file (Apple lets you download it only once: keep it safe). Note the **Key ID** on that page and your **Team ID** (top right, or Membership).
+4. **Supabase → Edge Functions → Secrets:** add `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY` (open the .p8 in TextEdit and paste all of it, BEGIN and END lines included) and `APNS_BUNDLE_ID` = `com.octopupstudio.swapfume`. Then redeploy `notify-email` with the new `supabase/functions/notify-email/index.ts` (Verify JWT stays off).
+5. **iPhone app,** on the Mac in the swapfume folder: `npm install`, then `npm run ios:sync`, then `npm run ios:open`. In Xcode: click **App** (blue icon) → target **App** → **Signing & Capabilities** → **+ Capability** → **Push Notifications**.
+6. **Test on your own iPhone from Xcode** (Run ▶): for builds run from Xcode, add the secret `APNS_SANDBOX` = `true` first, and remove it again before the App Store build (App Store apps use Apple's live push servers).
+7. Archive and submit the new build as usual. Pushes reach members once they update the app and tap "Turn on notifications".
+
 ## Turning on the 2026-12-10 update (in this order)
 
 1. **Database:** Supabase → SQL Editor → paste and run `supabase/live-update/36_gift_requests.sql`. Safe to run again. The current site keeps working with it.
@@ -105,7 +120,7 @@ Add `?demo=1` to any address (for example `https://swapfume.com/?demo=1`, or loc
 2. Your own email sender (SMTP, e.g. Resend) before inviting people. Supabase's built-in sender only manages a few emails per hour.
 3. Lawyer review of the Privacy Policy and Terms (`js/legal.js`).
 4. iPhone app: free about 40 GB of disk, install Xcode, then the Apple Developer Program ($99/year). Steps are in README → "iPhone app".
-5. Later: Google Play (`npx cap add android`).
+5. Later: Google Play (`npx cap add android`; Android pushes would need Firebase).
 6. Restart the weekly artist style (themes/WEEKLY-STYLE-AGENT.md): the scheduled task that ran it no longer exists, so the site has stayed on Klimt since 2026-11-24.
 
 ## Catalog rules

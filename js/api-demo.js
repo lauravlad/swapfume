@@ -615,6 +615,25 @@
         .sort(sort === "rating" ? byRating : byName).slice(0, limit));
     },
     async notifySwap() { /* the demo doesn't send emails */ },
+    // iPhone pushes don't exist in the browser demo; people to meet: same rules as suggest_members() (migration 036).
+    async registerPushToken() {}, async unregisterPushToken() {},
+    async setPushEnabled(on) { const p = prof(me()); p.push_enabled = !!on; save(); return clone(p); },
+    async suggestMembers(limit = 6) {
+      me();
+      const cc = ccOf(uid), myWant = new Set(db.wishes.filter((w) => w.user_id === uid).map((w) => w.perfume_id)), myHave = new Set(db.items.filter((i) => i.owner_id === uid).map((i) => i.perfume_id));
+      const linked = new Set((db.friendships || []).filter((f) => f.user_a === uid || f.user_b === uid).map((f) => (f.user_a === uid ? f.user_b : f.user_a)));
+      return db.profiles.filter((p) => p.id !== uid && ccOf(p.id) === cc && !p.is_banned && p.adult_confirmed_at && !blockedWith(p.id) && !linked.has(p.id))
+        .map((p) => {
+          const theirs = db.items.filter((i) => i.owner_id === p.id), theirWant = db.wishes.filter((w) => w.user_id === p.id);
+          const shared = new Set(theirs.filter((i) => i.tradeable && !i.is_hidden && myWant.has(i.perfume_id)).map((i) => i.perfume_id)).size
+            + new Set(theirWant.filter((w) => myHave.has(w.perfume_id)).map((w) => w.perfume_id)).size
+            + new Set(theirs.filter((i) => myHave.has(i.perfume_id)).map((i) => i.perfume_id)).size;
+          const swaps = db.swaps.filter((s) => s.status === "completed" && (s.proposer_id === p.id || s.recipient_id === p.id)).length;
+          const posts = (db.posts || []).filter((x) => x.author_id === p.id && Date.now() - new Date(x.created_at) < 30 * 864e5).length;
+          return { user: lite(p.id), shared, swaps, posts };
+        })
+        .sort((a, b) => b.shared - a.shared || b.posts - a.posts || b.swaps - a.swaps).slice(0, Math.min(Math.max(1, limit), 12));
+    },
     // Asking for a gift: same rules as migration 035.
     async requestGift({ itemId, qty = 1, message = "", method = "mail" }) {
       active(); await tick();

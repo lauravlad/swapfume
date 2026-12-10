@@ -1157,16 +1157,66 @@
     bindCountryRequestForm();
   }
 
+  // ---- iPhone push notifications (migration 036) ----
+  // Only inside the iPhone app. We never ask at launch: the member taps "Turn on notifications".
+  // Once allowed, the phone re-registers on every start (Apple can change the address).
+  const pushPlugin = () => (isNativeApp() && (window.Capacitor?.Plugins?.PushNotifications || window.Capacitor?.registerPlugin?.("PushNotifications"))) || null;
+  let pushListening = false;
+  async function pushStatus() {
+    const P = pushPlugin(); if (!P) return "unavailable";
+    try { return (await P.checkPermissions()).receive; } catch (e) { return "unavailable"; }
+  }
+  async function startPush(ask = false) {
+    const P = pushPlugin(); if (!P || !state.uid) return "unavailable";
+    let st = await pushStatus();
+    if (st !== "granted" && ask) { try { st = (await P.requestPermissions()).receive; } catch (e) { return "unavailable"; } }
+    if (st !== "granted") return st;
+    if (!pushListening) {
+      pushListening = true;
+      P.addListener("registration", (t) => { api.registerPushToken(t.value).catch((e) => bootLog("push token not saved: " + e.message)); });
+      P.addListener("registrationError", (e) => bootLog("push registration failed: " + e.error));
+      P.addListener("pushNotificationActionPerformed", (a) => { const link = a?.notification?.data?.link; if (typeof link === "string" && link.startsWith("#/")) location.hash = link; });
+    }
+    try { await P.register(); } catch (e) { bootLog("push register failed: " + e.message); }
+    return "granted";
+  }
+  const PUSH_CARD = () => html`<div class="card push-card" id="pushCard"><div class="row between" style="gap:12px;flex-wrap:wrap"><div><b>🔔 Never miss a request</b><p class="small muted" style="margin:4px 0 0">Get a notification when someone messages you, proposes a swap or asks you for a gift.</p></div><button class="btn small" id="pushOn">Turn on notifications</button></div></div>`;
+  function bindPushCard() {
+    $("#pushOn")?.addEventListener("click", () => run($("#pushOn"), async () => {
+      const st = await startPush(true);
+      if (st === "granted") { toast("Notifications are on 🔔"); $("#pushCard")?.remove(); }
+      else toast("Notifications are off. You can turn them on in the iPhone Settings app → Swapfume → Notifications.");
+    }));
+  }
+
+  // People worth meeting, for members with few friends (suggest_members, migration 036).
+  function peopleCard(people) {
+    if (!people.length) return "";
+    const why = (x) => x.shared ? `${x.shared} perfume${x.shared > 1 ? "s" : ""} in common` : x.swaps ? `${x.swaps} swap${x.swaps > 1 ? "s" : ""} completed` : x.posts ? "Posts in the community" : "New member";
+    return html`<section class="people-card"><h2>People to meet</h2><p class="small muted">Members in ${myCountry().the} with similar taste. Add a few friends and your Feed comes alive.</p>
+      <div class="people-row">${people.map((x) => html`<div class="card person"><a href="#/u/${x.user.id}" class="person-link">${avatar(x.user)}<b>${x.user.display_name}</b></a><span class="small muted">${x.user.city || ""}</span><span class="small">${why(x)}</span>
+        <button class="btn small secondary" data-meet="${x.user.id}">${ADD_FRIEND}<span>Add friend</span></button></div>`)}</div></section>`;
+  }
+  function bindPeopleCard() {
+    $$("[data-meet]").forEach((b) => b.addEventListener("click", () => run(b, async () => {
+      const r = await api.sendFriendRequest(b.dataset.meet);
+      b.outerHTML = val(html`<span class="pill ok">${r === "friends" ? "Friends 🎉" : "Request sent"}</span>`); refreshSwapDot();
+    })));
+  }
+
   async function pageHome() {
     const uid = state.uid;
     const [mine, myWishes, address] = await Promise.all([api.listItems({ ownerId: uid }), api.listWishes({ userId: uid }), api.getMyAddress()]);
     const myTradeable = mine.filter((i) => i.tradeable && !i.is_hidden);
     const wantIds = myWishes.map((w) => w.perfume_id);
     const haveIds = [...new Set(myTradeable.map((i) => i.perfume_id))];
-    const [theyHave, theyWant] = await Promise.all([
+    const [theyHave, theyWant, fr, pushSt] = await Promise.all([
       api.listItems({ tradeableOnly: true, perfumeIds: wantIds, excludeOwnerId: uid, country: myCC() }),
-      api.listWishes({ perfumeIds: haveIds, excludeUserId: uid, country: myCC() })
+      api.listWishes({ perfumeIds: haveIds, excludeUserId: uid, country: myCC() }),
+      api.listFriendships?.().catch(() => []) || [], pushStatus()
     ]);
+    const fewFriends = fr.filter((f) => f.status === "friends").length < 3;
+    const toMeet = fewFriends ? await api.suggestMembers(6).catch(() => []) : [];
     const people = new Map();
     const person = (u) => { if (!people.has(u.id)) people.set(u.id, { user: u, has: [], wants: [] }); return people.get(u.id); };
     theyHave.forEach((i) => i.owner && person(i.owner).has.push(i));
@@ -1209,7 +1259,9 @@
     setView(html`
       <div class="page-head"><div class="eyebrow">Hello, ${p.display_name}</div><h1>Your matches</h1><p>People who have what you want — and, best of all, want what you have.</p>
         <p class="small muted match-note">These are suggestions only: nobody has been contacted yet. Propose a swap, offer a gift, or ask for one as a gift.</p></div>
+      ${pushSt === "prompt" || pushSt === "prompt-with-rationale" ? PUSH_CARD() : ""}
       ${todo.length ? html`<div class="card"><h3>Getting started</h3><ul class="list">${steps.map(([done, text, href]) => html`<li class="row between"><span>${done ? html`<span class="pill ok">Done</span>` : html`<span class="pill">To do</span>`} ${text}</span>${done ? "" : html`<a class="btn small secondary" href="${href}">Go</a>`}</li>`)}</ul></div>` : ""}
+      ${peopleCard(toMeet)}
       <h2>Two-way matches</h2>
       ${perfect.length ? html`<div class="stack">${perfect.map((x) => matchCard(x, "perfect"))}</div>`
         : html`<div class="empty"><h3>No two-way matches yet</h3><p>Add more to your wishlist and mark bottles as “open to trade” — matches appear here automatically.</p><a class="btn secondary" href="#/collection">Update my collection</a></div>`}
@@ -1219,6 +1271,7 @@
       ${nextMeetups.length ? html`<div class="meetup-list">${nextMeetups.map(meetupCard)}</div><p><a href="#/meetups">See all meetups →</a></p>`
         : html`<div class="card"><p style="margin:0">Meet perfume lovers near you to share, decant and swap — no money, ever. <a href="#/meetup/new">Organize the first meetup</a> or <a href="#/meetups">see past ones</a>.</p></div>`}
     `);
+    bindPushCard(); bindPeopleCard();
   }
 
   async function pageBrowse(params) {
@@ -2300,6 +2353,7 @@
         ${myArea ? html`<div class="zip-preview"><div>${areaMap(myArea, p.city)}</div><p class="small muted">This is what members see on your profile: the general area, centred on a point blurred by several miles. Your ${C.postal} and exact location are never shown.</p></div>` : ""}</form>
       <div class="card"><h3>Emails</h3>
         <label class="switch"><input type="checkbox" id="emailNotif" ${p.email_notifications === false ? "" : raw("checked")}> Email me when someone sends me a swap proposal, a gift, or asks me for a gift</label>
+        ${isNativeApp() ? html`<label class="switch"><input type="checkbox" id="pushEnabled" ${p.push_enabled === false ? "" : raw("checked")}> Send notifications to this iPhone (messages, swaps, gifts and gift requests)</label>` : ""}
         <label class="switch"><input type="checkbox" id="giftReqOpen" ${p.gift_requests_open === false ? "" : raw("checked")}> Let members ask me for a perfume as a gift (I can always say no)</label>
         <label class="switch"><input type="checkbox" id="wishAlerts" ${p.wish_alerts === false ? "" : raw("checked")}> Tell me when someone near me lists a perfume from my wishlist</label>
         <label class="switch"><input type="checkbox" id="emailActivity" ${p.email_activity === false ? "" : raw("checked")}> Email me about new messages, comments, friend requests and swap updates I haven't seen (at most one email every 30 minutes)</label>
@@ -2323,6 +2377,11 @@
       state.profile = await api.updateProfile({ display_name: $("#pn").value, city: $("#pc").value, country: Util.country(cc).name, bio: $("#pb").value });
       toast("Profile saved."); if (moved) route(); }); });
     $("#wishAlerts")?.addEventListener("change", (e) => run(null, async () => { state.profile = await api.setWishAlerts(e.target.checked); toast(e.target.checked ? "You'll hear when a perfume you want is listed." : "Wishlist alerts are off."); }));
+    $("#pushEnabled")?.addEventListener("change", (e) => run(null, async () => {
+      state.profile = await api.setPushEnabled(e.target.checked);
+      if (e.target.checked) { const st = await startPush(true); toast(st === "granted" ? "Notifications are on 🔔" : "Allow notifications in the iPhone Settings app → Swapfume → Notifications."); }
+      else toast("Notifications are off.");
+    }));
     $("#giftReqOpen")?.addEventListener("change", (e) => run(null, async () => { state.profile = await api.setGiftRequestsOpen(e.target.checked); toast(e.target.checked ? "Members can ask you for gifts again." : "Gift requests are off. Nobody can ask you for gifts."); }));
     $("#emailActivity")?.addEventListener("change", (e) => run(null, async () => { state.profile = await api.setEmailActivity(e.target.checked); toast(e.target.checked ? "You'll get an email about activity you haven't seen." : "Activity emails are off."); }));
     $("#emailNotif").addEventListener("change", (e) => run(null, async () => { state.profile = await api.setEmailNotifications(e.target.checked); toast(e.target.checked ? "You'll get an email for new proposals and gifts." : "Emails for new proposals and gifts are off."); }));
@@ -3263,6 +3322,7 @@
     if (api.mode === "demo" && api.demoWasRefreshed()) toast("Demo data was refreshed for the bigger catalog.");
     if (state.uid && sessionStorage.getItem("swapfume_new")) { sessionStorage.removeItem("swapfume_new"); location.hash = "/"; }
     watchNotifications(); notifCount = 0;
+    if (state.uid) startPush(false);
     const inv = state.uid && state.profile?.adult_confirmed_at && pendingInvite();
     if (inv) {
       try { localStorage.removeItem("swapfume_invite"); } catch (e) { /* ignore */ }

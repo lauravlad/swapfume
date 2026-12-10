@@ -26,6 +26,7 @@
     // the public website when running inside the iPhone app.
     const siteUrl = () => (window.Capacitor?.isNativePlatform?.() && window.APP_CONFIG.PUBLIC_SITE_URL) || location.origin + location.pathname;
     const LITE = "id,display_name,city,country,country_code,is_banned,avatar_url";
+    let pushToken = null;   // this iPhone's push address, once registered
     const ITEM_SEL = `*, perfume:perfumes(*), owner:profiles(${LITE})`;
     const WISH_SEL = `*, perfume:perfumes(*), user:profiles(${LITE})`;
     const SWAP_SEL = "*, proposer:profiles!swaps_proposer_id_fkey(*), recipient:profiles!swaps_recipient_id_fkey(*), items:swap_items(*, perfume:perfumes(*))";
@@ -76,7 +77,8 @@
         const { error } = await sb.auth.signInWithPassword({ email: String(email).trim(), password });
         if (error) fail(/confirm/i.test(error.message) ? "Please confirm your email first (check your inbox). Link expired? Tap \"Resend confirmation email\" below." : "Email or password is not right.");
       },
-      async signOut() { await sb.auth.signOut(); },
+      // This phone stops getting pushes for the account that signs out.
+      async signOut() { if (pushToken) { try { await sb.rpc("unregister_push_token", { p_token: pushToken }); } catch (e) { /* ignore */ } } await sb.auth.signOut(); },
       // A fresh sign-up confirmation link (the first one expired, was used, or never arrived).
       async resendConfirmation(email) {
         email = String(email || "").trim();
@@ -161,6 +163,19 @@
       async notifySwap(swapId) {
         if (!uid || !window.APP_CONFIG.SWAP_EMAIL_FUNCTION) return;
         try { await sb.functions.invoke(window.APP_CONFIG.SWAP_EMAIL_FUNCTION, { method: "POST", body: { swap_id: Number(swapId) } }); } catch (e) { /* ignore */ }
+      },
+      // ---- iPhone pushes and people to meet (migration 036) ----
+      async registerPushToken(token) { if (uid && token) { pushToken = String(token); check(await sb.rpc("register_push_token", { p_token: pushToken })); } },
+      async unregisterPushToken(token) { if (uid && token) await sb.rpc("unregister_push_token", { p_token: String(token) }); },
+      async setPushEnabled(on) {
+        return check(await sb.from("profiles").update({ push_enabled: !!on }).eq("id", me()).select().single());
+      },
+      async suggestMembers(limit = 6) {
+        me();
+        const rows = check(await sb.rpc("suggest_members", { p_limit: limit })) || [];
+        if (!rows.length) return [];
+        const people = check(await sb.from("profiles").select(LITE).in("id", rows.map((r) => r.user_id)));
+        return rows.map((r) => ({ user: people.find((x) => x.id === r.user_id), shared: r.shared, swaps: r.swaps, posts: r.posts })).filter((r) => r.user);
       },
       // ---- Asking for a gift (migration 035) ----
       async requestGift({ itemId, qty = 1, message = "", method = "mail" }) {

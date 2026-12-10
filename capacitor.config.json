@@ -18,6 +18,13 @@
     "StatusBar": {
       "style": "LIGHT",
       "backgroundColor": "#FAF6F1"
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "sound",
+        "banner",
+        "list"
+      ]
     }
   }
 }
