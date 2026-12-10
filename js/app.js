@@ -196,6 +196,7 @@
           <div class="actions"><button class="btn small secondary" data-edit="${i.id}">Edit</button><button class="btn small ghost" data-toggle="${i.id}">${i.tradeable ? "Keep instead" : "Offer to trade"}</button></div>
           ${p?.status === "approved" ? html`<a class="review-link small" href="#/perfume/${p.id}?review=1"><span aria-hidden="true">★</span> Write a review</a>` : ""}` : ""}
         ${owner && i.owner && i.owner.id !== state.uid ? html`<button type="button" class="btn small ghost ask-btn" data-ask="${i.id}">${CHAT_ICON}<span>Ask a question</span></button>` : ""}
+        ${owner && i.owner && i.owner.id !== state.uid && i.tradeable ? html`<a class="btn small ghost ask-btn" href="#/ask/${i.id}">${GIFT_ICON}<span>Ask as a gift</span></a>` : ""}
         ${owner && i.owner ? html`<div class="owner">from <a href="#/u/${i.owner.id}">${i.owner.display_name}</a>${place(i.owner) ? html` <span class="muted">· ${i.owner.city || i.owner.country}</span>` : ""}</div>` : ""}
       </div>`;
     // Several of one listing ("4 vials"): pick how many to include.
@@ -467,8 +468,8 @@
   async function refreshSwapDot() {
     if (!state.uid) return;
     try {
-      const [swaps, reviewed, unread, fr] = await Promise.all([api.listMySwaps(), myReviewedSet(), api.unreadThreads().catch(() => 0), api.listFriendships?.().catch(() => []) || []]);
-      const n = swaps.filter((s) => swapInfo(s, reviewed.has(s.id)).needsMe).length;
+      const [swaps, reviewed, unread, fr, reqs] = await Promise.all([api.listMySwaps(), myReviewedSet(), api.unreadThreads().catch(() => 0), api.listFriendships?.().catch(() => []) || [], api.listGiftRequests?.().catch(() => []) || []]);
+      const n = swaps.filter((s) => swapInfo(s, reviewed.has(s.id)).needsMe).length + reqs.filter((r) => r.owner_id === state.uid && r.status === "waiting").length;
       $$("[data-swapdot]").forEach((d) => (d.hidden = !(n || unread)));
       $$("[data-msgdot]").forEach((d) => (d.hidden = !unread));
       const asks = fr.filter((r) => r.status === "received").length;
@@ -498,6 +499,8 @@
       friend_accept: [`accepted your friend request`, `#/u/${n.actor_id}`, "🤝"],
       swap_proposal: [`would like to swap with you`, sw, "🔁"],
       gift: [`wants to give you a gift`, sw, "🎁"],
+      gift_request: [`is asking for ${n.detail || "one of your perfumes"} as a gift`, "#/swaps", "🎁"],
+      gift_request_accepted: [`said yes to your gift request: ${n.detail || "a perfume"} 💐`, sw, "🎁"],
       swap_accepted: [`accepted your swap`, sw, "🎉"],
       swap_declined: [`declined your swap`, sw, "🔁"],
       swap_cancelled: [`withdrew a swap proposal`, sw, "🔁"],
@@ -523,7 +526,7 @@
     };
     const [what, link, icon] = T[n.kind] || ["did something on Swapfume", "#/", "•"];
     const about = n.post?.body ? `“${n.post.body.slice(0, 60)}${n.post.body.length > 60 ? "…" : ""}”` : n.event?.title || n.circle?.title || "";
-    return { who, what, link, icon, quote: q || (["like", "meetup_join"].includes(n.kind) || n.kind.startsWith("circle_") ? about : ""), text: `${who} ${what}` };
+    return { who, what, link, icon, quote: n.kind.startsWith("gift_request") ? "" : q || (["like", "meetup_join"].includes(n.kind) || n.kind.startsWith("circle_") ? about : ""), text: `${who} ${what}` };
   }
   let stopNotif = null, notifPoll = null;
   function watchNotifications() {
@@ -1196,15 +1199,16 @@
           ${kind === "perfect" ? html`<span class="pill rose">Two-way match</span>` : ""}</div>
         ${near(x) ? html`<p class="small near-hint">${PIN} You're about ${distText(dist[x.user.id])} apart — you could meet up to swap instead of shipping.</p>` : ""}
         <div class="match-sides">
-          ${x.has.length ? html`<div class="side"><h4>They have, you want</h4><ul>${x.has.map((i) => html`<li><b>${i.perfume.name}</b> <span class="muted">${i.perfume.brand} · ${SIZE_LABEL[i.size]}${i.volume_ml ? " " + +i.volume_ml + " ml" : ""}</span></li>`)}</ul></div>` : ""}
+          ${x.has.length ? html`<div class="side"><h4>They have, you want</h4><ul>${x.has.map((i) => html`<li><b>${i.perfume.name}</b> <span class="muted">${i.perfume.brand} · ${SIZE_LABEL[i.size]}${i.volume_ml ? " " + +i.volume_ml + " ml" : ""}</span> <a class="small ask-gift-link" href="#/ask/${i.id}">${GIFT_ICON} Ask as a gift</a></li>`)}</ul></div>` : ""}
           ${x.wants.length ? html`<div class="side"><h4>They want, you have</h4><ul>${x.wants.map((w) => html`<li><b>${w.perfume.name}</b> <span class="muted">${w.perfume.brand} · your ${myMatching(w.perfume_id).map((i) => SIZE_LABEL[i.size].toLowerCase()).join(", ")}</span></li>`)}</ul></div>` : ""}
         </div>
-        <div class="row">${x.has.length ? html`<a class="btn" href="#/propose/${x.user.id}">Propose a swap</a>` : html`<a class="btn secondary" href="#/u/${x.user.id}">See their collection</a>`}</div>
+        <div class="row">${x.has.length ? html`<a class="btn" href="#/propose/${x.user.id}">Propose a swap</a>` : html`<a class="btn secondary" href="#/u/${x.user.id}">See their collection</a>`}${x.wants.length ? html`<a class="btn secondary gift-btn" href="#/gift/${x.user.id}">${GIFT_ICON}<span>Give a gift</span></a>` : ""}</div>
       </article>`;
     };
 
     setView(html`
-      <div class="page-head"><div class="eyebrow">Hello, ${p.display_name}</div><h1>Your matches</h1><p>People who have what you want — and, best of all, want what you have.</p></div>
+      <div class="page-head"><div class="eyebrow">Hello, ${p.display_name}</div><h1>Your matches</h1><p>People who have what you want — and, best of all, want what you have.</p>
+        <p class="small muted match-note">These are suggestions only: nobody has been contacted yet. Propose a swap, offer a gift, or ask for one as a gift.</p></div>
       ${todo.length ? html`<div class="card"><h3>Getting started</h3><ul class="list">${steps.map(([done, text, href]) => html`<li class="row between"><span>${done ? html`<span class="pill ok">Done</span>` : html`<span class="pill">To do</span>`} ${text}</span>${done ? "" : html`<a class="btn small secondary" href="${href}">Go</a>`}</li>`)}</ul></div>` : ""}
       <h2>Two-way matches</h2>
       ${perfect.length ? html`<div class="stack">${perfect.map((x) => matchCard(x, "perfect"))}</div>`
@@ -2059,9 +2063,84 @@
     });
   }
 
+  // Ask someone for one of their open-to-trade perfumes as a gift (migration 035).
+  // Separate from a swap (nothing is offered back) and from a match (a match is only a suggestion).
+  async function pageAskGift(itemId) {
+    const item = await api.getItem(itemId).catch(() => null);
+    if (!item || !item.owner) return setView(html`<div class="empty"><h3>This perfume isn't available</h3><p>It may have been swapped or taken off the list.</p><a class="btn secondary" href="#/">Back to my matches</a></div>`);
+    if (item.owner.id === state.uid) return go("/collection");
+    const other = item.owner;
+    const [address, dist, myLoc, reqs] = await Promise.all([api.getMyAddress(), api.memberDistances([other.id]).catch(() => ({})), api.getMyLocation().catch(() => null), api.listGiftRequests().catch(() => [])]);
+    const miles = dist[other.id], canMeet = miles != null && miles <= NEAR_MILES;
+    const already = reqs.find((r) => r.requester_id === state.uid && r.item_id === item.id && r.status === "waiting");
+    const waiting = reqs.filter((r) => r.requester_id === state.uid && r.status === "waiting").length;
+    const max = Math.max(1, item.quantity ?? 1);
+    setView(html`${backLink()}<div class="page-head"><div class="eyebrow">${GIFT_ICON} Gift request</div><h1>Ask ${other.display_name} for a gift</h1>
+        <p>You're asking ${other.display_name} to give you this, with <b>nothing offered back</b>. It's completely up to them. Want to offer something in return instead? <a href="#/propose/${other.id}">Propose a swap</a>.</p></div>
+      ${already ? html`<div class="notice">You already asked for this one. <a href="#/swaps">See your requests</a></div>` : ""}
+      <form id="af" class="narrow">
+        ${isAbroad(other) ? abroadNote(other, { tick: true }) : ""}
+        <div class="grid" style="max-width:260px">${itemTile(item)}</div>
+        ${max > 1 ? html`<div class="field" style="max-width:220px"><label for="askQty">How many?</label><select id="askQty">${Array.from({ length: Math.min(max, 5) }, (_, k) => html`<option value="${k + 1}">${k + 1}</option>`)}</select></div>` : ""}
+        <h2>How would you get it?</h2>
+        <div class="method-pick" role="radiogroup" aria-label="How would you get it">
+          <label class="method"><input type="radio" name="method" value="mail" checked><span><b>By mail</b><span class="small muted">If they say yes, they see your address. You don't see theirs.</span></span></label>
+          <label class="method ${canMeet ? "" : "off"}"><input type="radio" name="method" value="meetup" ${canMeet ? "" : raw("disabled")}><span><b>${PIN} Meet in person</b><span class="small muted">${canMeet ? `You're about ${distText(miles)} apart. No addresses shared — you agree on a public place.` : !myLoc ? html`Add your ${myCountry().postal} under <a href="#/me">Me</a> to see if you're within ${nearText()}.` : `Only for members ${nearText()} or less apart.`}</span></span></label>
+        </div>
+        <div id="addrNote">${!address ? html`<div class="notice rose" style="margin-top:12px">Asking by mail needs your address. It stays private, and they only see it if they say yes. <a href="#/me">Add it now</a></div>` : ""}</div>
+        <div class="field" style="margin-top:20px"><label for="msg">A note for ${other.display_name} <span class="muted">(optional, but it helps)</span></label><textarea id="msg" maxlength="600" placeholder="Hi! I've wanted to try this for ages. Would you spare a little? Happy to pay it forward to someone else."></textarea></div>
+        <p class="small muted">If they say no, you won't get a notification: your request just shows “Not this time”. You can have up to 3 requests waiting at once${waiting ? html` (you have ${waiting} now)` : ""}.</p>
+        <div class="field"><button class="btn" id="sendAsk" ${already ? raw("disabled") : ""}>${GIFT_ICON}<span>Ask as a gift</span></button></div>
+      </form>`);
+    const method = () => (new FormData($("#af")).get("method") || "mail");
+    const refresh = () => { const meet = method() === "meetup"; $("#addrNote").hidden = meet; $("#sendAsk").disabled = !!already || (!meet && !address); };
+    $$("#af input").forEach((i) => i.addEventListener("change", refresh)); refresh();
+    $("#af").addEventListener("submit", (e) => {
+      e.preventDefault();
+      run($("#sendAsk"), async () => {
+        await api.requestGift({ itemId: item.id, qty: Number($("#askQty")?.value || 1), message: $("#msg").value, method: method() });
+        toast(`Asked ${other.display_name}. You'll hear if they say yes.`); go("/swaps");
+      });
+    });
+  }
+
+  // One gift request, as a row on the Swaps page: for the owner (answer it) or the asker (status).
+  function giftRequestRow(r) {
+    const forMe = r.owner_id === state.uid, other = forMe ? r.requester : r.owner, name = other?.display_name || "Former member";
+    const what = html`<b>${r.perfume?.name || "A perfume"}</b> <span class="muted">${r.perfume?.brand || ""} · ${r.quantity > 1 ? `${r.quantity} × ` : ""}${SIZE_LABEL[r.size] || r.size}${r.volume_ml ? ` ${+r.volume_ml} ml` : ""}</span>`;
+    const state_ = r.status === "accepted" ? html`<a class="pill ok" href="#/swap/${r.swap_id}">${forMe ? "You said yes · open the gift" : "Yes! · open the gift"}</a>`
+      : r.status === "declined" ? html`<span class="pill grey">${forMe ? "You said no" : "Not this time"}</span>`
+      : r.status === "withdrawn" ? html`<span class="pill grey">Withdrawn</span>`
+      : forMe ? html`<span class="pill rose">Waiting for you</span>` : html`<span class="pill gold">Waiting for ${name}</span>`;
+    return html`<li class="gift-req"><div class="row" style="align-items:flex-start;gap:12px">${avatar(other)}<div class="grow">
+        <div class="title">${forMe ? html`<a href="#/u/${other?.id}">${name}</a> is asking you for a gift` : html`You asked <a href="#/u/${other?.id}">${name}</a> for a gift`}</div>
+        <div class="small">${GIFT_ICON} ${what}${r.method === "meetup" ? html` · <span class="muted">${PIN} meet in person</span>` : ""}</div>
+        ${r.message ? html`<p class="small" style="margin:6px 0 0;font-style:italic">“${r.message}”</p>` : ""}
+        <div class="row" style="margin-top:8px;gap:8px">${state_}
+          ${r.status === "waiting" && forMe ? html`<button class="btn small" data-give="${r.id}">${GIFT_ICON}<span>Give it</span></button><button class="btn small ghost" data-nogive="${r.id}">Not this time</button><a class="btn small ghost" href="#/u/${other?.id}">Their profile</a>` : ""}
+          ${r.status === "waiting" && !forMe ? html`<button class="btn small ghost" data-withdraw="${r.id}">Withdraw</button>` : ""}</div>
+      </div></div></li>`;
+  }
+  function bindGiftRequestRows(reqs) {
+    $$("[data-give]").forEach((b) => b.addEventListener("click", () => run(b, async () => {
+      const r = reqs.find((x) => String(x.id) === b.dataset.give);
+      if (!(await confirmBox(`Give ${r?.perfume?.name || "this"} to ${r?.requester?.display_name || "them"}?`, r?.method === "meetup" ? "You'll plan where to meet. No addresses are shared." : "You'll see their address and ship it. They won't see yours. Nothing is asked in return.", "Give it"))) return;
+      const swapId = await api.acceptGiftRequest(b.dataset.give);
+      toast("How lovely! They'll hear the good news."); refreshSwapDot(); go(`/swap/${swapId}`);
+    })));
+    $$("[data-nogive]").forEach((b) => b.addEventListener("click", () => run(b, async () => {
+      await api.declineGiftRequest(b.dataset.nogive); toast("Okay. They aren't notified."); refreshSwapDot(); route();
+    })));
+    $$("[data-withdraw]").forEach((b) => b.addEventListener("click", () => run(b, async () => {
+      await api.withdrawGiftRequest(b.dataset.withdraw); toast("Request withdrawn."); route();
+    })));
+  }
+
   async function pageSwaps() {
-    const [swaps, reviewed] = await Promise.all([api.listMySwaps(), myReviewedSet()]);
+    const [swaps, reviewed, reqs] = await Promise.all([api.listMySwaps(), myReviewedSet(), api.listGiftRequests().catch(() => [])]);
     const rows = swaps.map((s) => ({ s, info: swapInfo(s, reviewed.has(s.id)) }));
+    const reqForMe = reqs.filter((r) => r.owner_id === state.uid && r.status === "waiting");
+    const myReqs = reqs.filter((r) => r.requester_id === state.uid && (r.status === "waiting" || Date.now() - new Date(r.answered_at || r.created_at) < 30 * 864e5));
     const needs = rows.filter((r) => r.info.needsMe);
     const going = rows.filter((r) => !r.info.needsMe && ["proposed", "accepted"].includes(r.s.status));
     const past = rows.filter((r) => !r.info.needsMe && !["proposed", "accepted"].includes(r.s.status));
@@ -2071,8 +2150,12 @@
         <span class="pill ${info.tone}">${info.label}</span></a></li>`;
     const section = (title, list) => list.length ? html`<h2>${title}</h2><ul class="list card">${list.map(row)}</ul>` : "";
     setView(html`${swapsTabs("swaps")}<div class="page-head"><h1>My swaps</h1><p>Proposals, packages on the way, and swaps waiting for a review.</p></div>
-      ${swaps.length ? html`${section("Needs you", needs)}${section("In progress", going)}${section("Past", past)}`
-        : html`<div class="empty"><h3>No swaps yet</h3><p>Find someone in your matches and propose a swap.</p><a class="btn" href="#/">See my matches</a></div>`}`);
+      ${reqForMe.length ? html`<h2>${GIFT_ICON} Gift requests for you</h2><p class="small muted">Members asking for one of your perfumes, with nothing offered back. Say yes only if you'd like to.</p><ul class="list card">${reqForMe.map(giftRequestRow)}</ul>` : ""}
+      ${swaps.length ? html`${section("Needs you", needs)}${section("In progress", going)}`
+        : !reqs.length ? html`<div class="empty"><h3>No swaps yet</h3><p>Nothing needs you right now. Find someone in your matches to propose a swap, give a gift or ask for one.</p><a class="btn" href="#/">See my matches</a></div>` : ""}
+      ${myReqs.length ? html`<h2>${GIFT_ICON} Gifts you asked for</h2><ul class="list card">${myReqs.map(giftRequestRow)}</ul>` : ""}
+      ${swaps.length ? section("Past", past) : ""}`);
+    bindGiftRequestRows(reqs);
   }
 
   async function pageSwap(id) {
@@ -2216,7 +2299,8 @@
           <button class="btn" id="saveZip">${loc ? "Update" : "Save"}</button>${loc ? html`<button type="button" class="btn ghost" id="clearZip">Remove</button>` : ""}</div>
         ${myArea ? html`<div class="zip-preview"><div>${areaMap(myArea, p.city)}</div><p class="small muted">This is what members see on your profile: the general area, centred on a point blurred by several miles. Your ${C.postal} and exact location are never shown.</p></div>` : ""}</form>
       <div class="card"><h3>Emails</h3>
-        <label class="switch"><input type="checkbox" id="emailNotif" ${p.email_notifications === false ? "" : raw("checked")}> Email me when someone sends me a swap proposal or a gift</label>
+        <label class="switch"><input type="checkbox" id="emailNotif" ${p.email_notifications === false ? "" : raw("checked")}> Email me when someone sends me a swap proposal, a gift, or asks me for a gift</label>
+        <label class="switch"><input type="checkbox" id="giftReqOpen" ${p.gift_requests_open === false ? "" : raw("checked")}> Let members ask me for a perfume as a gift (I can always say no)</label>
         <label class="switch"><input type="checkbox" id="wishAlerts" ${p.wish_alerts === false ? "" : raw("checked")}> Tell me when someone near me lists a perfume from my wishlist</label>
         <label class="switch"><input type="checkbox" id="emailActivity" ${p.email_activity === false ? "" : raw("checked")}> Email me about new messages, comments, friend requests and swap updates I haven't seen (at most one email every 30 minutes)</label>
         <p class="hint" style="margin:6px 0 0">From hello@swapfume.com, one email per proposal. Account emails (like password resets) always come.</p></div>
@@ -2239,6 +2323,7 @@
       state.profile = await api.updateProfile({ display_name: $("#pn").value, city: $("#pc").value, country: Util.country(cc).name, bio: $("#pb").value });
       toast("Profile saved."); if (moved) route(); }); });
     $("#wishAlerts")?.addEventListener("change", (e) => run(null, async () => { state.profile = await api.setWishAlerts(e.target.checked); toast(e.target.checked ? "You'll hear when a perfume you want is listed." : "Wishlist alerts are off."); }));
+    $("#giftReqOpen")?.addEventListener("change", (e) => run(null, async () => { state.profile = await api.setGiftRequestsOpen(e.target.checked); toast(e.target.checked ? "Members can ask you for gifts again." : "Gift requests are off. Nobody can ask you for gifts."); }));
     $("#emailActivity")?.addEventListener("change", (e) => run(null, async () => { state.profile = await api.setEmailActivity(e.target.checked); toast(e.target.checked ? "You'll get an email about activity you haven't seen." : "Activity emails are off."); }));
     $("#emailNotif").addEventListener("change", (e) => run(null, async () => { state.profile = await api.setEmailNotifications(e.target.checked); toast(e.target.checked ? "You'll get an email for new proposals and gifts." : "Emails for new proposals and gifts are off."); }));
     $("#addrForm").addEventListener("submit", (e) => { e.preventDefault(); run($("#saveAddr"), async () => { await api.saveMyAddress({ full_name: $("#an").value, address: $("#aa").value }); toast("Address saved."); }); });
@@ -2489,7 +2574,12 @@
   // ======================================================================
   function communityTabs(active) {
     const t = (key, href, label) => html`<a role="tab" class="tablink" href="${href}" aria-selected="${active === key}">${label}</a>`;
-    return html`<div class="tabs" role="tablist">${t("feed", "#/community", "Feed")}${t("discover", "#/discover", "Discover")}${t("friends", "#/friends", raw(`Friends<span class="dot" data-commdot hidden></span>`))}${t("groups", "#/groups", "Groups")}${t("meetups", "#/meetups", "Meetups")}${t("circles", "#/circles", "Pass & give")}${t("saved", "#/saved", "Saved")}${t("search", "#/search", "🔍 Search")}</div>`;
+    // Four main tabs fit on a phone; the rest sit under "More".
+    const extra = [["friends", "#/friends", "Friends"], ["groups", "#/groups", "Groups"], ["saved", "#/saved", "Saved"], ["search", "#/search", "Search"]];
+    const inMore = extra.find(([k]) => k === active);
+    return html`<div class="tabs comm-tabs" role="tablist">${t("feed", "#/community", "Feed")}${t("discover", "#/discover", "Discover")}${t("meetups", "#/meetups", "Meetups")}${t("circles", "#/circles", "Giveaways")}
+      <details class="tab-more"><summary class="tablink" aria-selected="${!!inMore}">${inMore ? inMore[2] : "More"}<span class="dot" data-commdot hidden></span> <span aria-hidden="true">▾</span></summary>
+        <div class="tab-more-menu">${extra.map(([k, href, label]) => html`<a href="${href}" ${k === active ? raw('aria-current="page"') : ""}>${label}${k === "friends" ? raw(`<span class="dot" data-commdot hidden></span>`) : ""}</a>`)}</div></details></div>`;
   }
   const POST_KINDS = { sotd: ["Scent of the day", "rose"], discovery: ["New discovery", "teal"], haul: ["Haul", "gold"], question: ["Question", "ok"], thoughts: ["Thoughts", "grey"] };
   const HEART = raw(`<svg class="ico-inline heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`);
@@ -2596,7 +2686,8 @@
     return new Map(rows.map((r) => [r.other_id, r.status]));
   }
   function composer(group = null) {
-    return html`<form class="card composer" id="composer">
+    return html`<div class="compose-modes"><button type="button" class="btn small secondary" data-cmode="post">✍️ Write a post</button><button type="button" class="btn small" data-cmode="question">❓ Ask the community a question</button></div>
+      <form class="card composer" id="composer">
       <div class="composer-top">${avatar(state.profile)}<label for="postBody" class="visually-hidden">Write a post</label>
         <textarea id="postBody" name="body" rows="2" maxlength="1000" required placeholder="What are you wearing today, ${state.profile?.display_name || ""}?"></textarea></div>
       <div class="composer-more" id="composerMore">
@@ -2615,6 +2706,13 @@
     const body = $("#postBody", f), more = $("#composerMore", f);
     const open = () => f.classList.add("open");
     body.addEventListener("focus", open);
+    const defaultPh = body.placeholder;
+    $$("[data-cmode]").forEach((b) => b.addEventListener("click", () => {
+      const q = b.dataset.cmode === "question";
+      const radio = $(`input[name=kind][value=${q ? "question" : "sotd"}]`, f); if (radio) radio.checked = true;
+      body.placeholder = q ? "Ask one specific thing, e.g. “What's a vanilla that isn't sweet?”" : defaultPh;
+      open(); body.focus();
+    }));
     body.addEventListener("input", () => { $("#postWarn", f).hidden = !looksPrivate(body.value); });
     const showPerfume = () => {
       const box = $("#postPerfume", f);
@@ -2643,9 +2741,14 @@
     });
   }
 
+  // The Feed redirect to Discover happens once per visit, so the Feed tab still works afterwards.
+  let feedRedirected = false;
+  const feedSeen = () => { const was = feedRedirected; feedRedirected = true; return was; };
   async function pageCommunity() {
     const [posts, friends] = await Promise.all([api.listPosts({ scope: "feed" }), friendMap()]);
     const asks = [...friends.values()].filter((s) => s === "received").length, nFriends = [...friends.values()].filter((s) => s === "friends").length;
+    // With few friends the Feed is nearly empty: start on Discover (everyone in your country) instead.
+    if (nFriends < 3 && posts.filter((p) => p.author_id !== state.uid).length < 3 && !feedSeen()) return go("/discover");
     setView(html`<div class="page-head"><div class="eyebrow">Sharing is caring</div><h1>Community</h1><p>Your friends' scents of the day, discoveries and questions.</p></div>
       ${communityTabs("feed")}
       ${asks ? html`<a class="notice rose friend-ask" href="#/friends">${ADD_FRIEND} <span>You have <b>${asks}</b> friend request${asks > 1 ? "s" : ""} waiting.</span> <span class="grow"></span><span aria-hidden="true">›</span></a>` : ""}
@@ -2659,15 +2762,21 @@
   async function pageDiscover() {
     const [posts, friends, wanted, fresh] = await Promise.all([api.listPosts({ scope: "discover" }), friendMap(), api.trendingWishes().catch(() => []),
       api.listItems({ tradeableOnly: true, excludeOwnerId: state.uid, country: myCC(), limit: 4 }).catch(() => [])]);
+    // Questions nobody has answered yet, newest first (two weeks at most).
+    const unanswered = posts.filter((p) => p.kind === "question" && !p.comment_count && p.author_id !== state.uid && Date.now() - new Date(p.created_at) < 14 * 864e5).slice(0, 3);
     setView(html`<div class="page-head"><div class="eyebrow">Sharing is caring</div><h1>Discover</h1><p>What perfume lovers in ${myCountry().the} are wearing, wanting and sharing.</p></div>
       ${communityTabs("discover")}
+      ${composer()}
+      ${unanswered.length ? html`<section class="disc-section needs-answer"><h2>❓ Needs an answer</h2><p class="small muted">Nobody has replied to these yet. Your answer could be the first!</p>
+        <ul class="list card">${unanswered.map((p) => html`<li class="row between" style="gap:12px"><div class="row" style="gap:10px;align-items:flex-start">${avatar(p.author, "sm")}<div><div class="small muted">${p.author?.display_name || "A member"} asks</div><div>${p.body.length > 140 ? p.body.slice(0, 140) + "…" : p.body}</div></div></div><a class="btn small" href="#/post/${p.id}">Answer</a></li>`)}</ul></section>` : ""}
       ${wanted.length ? html`<section class="disc-section"><h2>Most wanted lately</h2>
         <div class="chip-scroll">${wanted.map((w) => html`<a class="post-perfume" href="#/perfume/${w.perfume.id}" style="--tint:${tint(w.perfume)}"><span class="fam-dot" aria-hidden="true"></span><span><b>${w.perfume.name}</b> <span class="muted">${w.perfume.brand}</span></span><span class="pill grey" title="Added to ${w.wanted} wishlist${w.wanted > 1 ? "s" : ""}">♥ ${w.wanted}</span></a>`)}</div></section>` : ""}
       ${fresh.length ? html`<section class="disc-section"><div class="row between"><h2>Just listed</h2><a href="#/browse" class="small">See all trades ›</a></div>
         <div class="grid">${fresh.map((i) => itemTile(i, { owner: true }))}</div></section>` : ""}
       <section class="disc-section"><h2>Posts from the community</h2>
       <div class="post-list" id="posts">${posts.length ? posts.map((p) => postCard(p, { friends }))
-        : html`<div class="empty"><h3>No posts yet</h3><p>Be the first! Share your scent of the day on the Feed.</p><a class="btn" href="#/community">Write a post</a></div>`}</div></section>`);
+        : html`<div class="empty"><h3>No posts yet</h3><p>Be the first! Share your scent of the day, or ask a question above.</p></div>`}</div></section>`);
+    bindComposer(() => route());
     bindPosts($("#posts"));
   }
 
@@ -3072,6 +3181,7 @@
     [/^\/u\/([\w-]+)$/, pageUser, ""],
     [/^\/propose\/([\w-]+)$/, pagePropose, "home"],
     [/^\/gift\/([\w-]+)$/, (id) => pagePropose(id, null, true), "home"],
+    [/^\/ask\/(\d+)$/, pageAskGift, "home"],
     [/^\/swaps$/, pageSwaps, "swaps"],
     [/^\/swap\/(\d+)$/, pageSwap, "swaps"],
     [/^\/messages$/, pageMessages, "swaps"],

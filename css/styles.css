@@ -1189,3 +1189,30 @@ fieldset.choice legend { font-weight: 600; margin-bottom: 8px; }
 .claim-box summary { cursor: pointer; color: var(--muted); }
 .claim-box .radio-card input:disabled + span { opacity: .55; }
 #shipHost:empty { display: none; }
+
+/* Gift requests (migration 035): "Ask as a gift" links and request rows on the Swaps page. */
+.ask-btn .gift-icon, .ask-gift-link .gift-icon, .gift-req .gift-icon { width: 15px; height: 15px; vertical-align: -2px; }
+.ask-btn { display: inline-flex; align-items: center; gap: 4px; }
+.ask-gift-link { white-space: nowrap; margin-left: 4px; color: var(--accent); }
+.gift-req { padding: 14px 16px; }
+.gift-req .title { font-weight: 600; }
+.match-note { margin-top: 6px; }
+
+/* Community tabs: four main tabs plus a "More" menu, so nothing hides off the edge on phones. */
+.comm-tabs { overflow: visible; flex-wrap: nowrap; position: relative; }
+.comm-tabs > .tablink, .tab-more > summary { padding-left: 10px; padding-right: 10px; }
+.tab-more { position: relative; margin-left: auto; }
+.tab-more > summary { list-style: none; cursor: pointer; white-space: nowrap; }
+.tab-more > summary::-webkit-details-marker { display: none; }
+.tab-more-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 160px; display: grid; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.tab-more-menu a { padding: 10px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; position: relative; }
+.tab-more-menu a:hover, .tab-more-menu a[aria-current=page] { background: var(--accent-soft); color: var(--accent); }
+.tab-more-menu .dot, .tab-more > summary .dot { position: static; display: inline-block; margin-left: 4px; vertical-align: 2px; }
+@media (max-width: 460px) {
+  .comm-tabs { gap: 0; }
+  .comm-tabs > .tablink, .tab-more > summary { padding-left: 6px; padding-right: 6px; font-size: .9rem; }
+  .tab-more > summary [aria-hidden] { display: none; }
+}
+.compose-modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.needs-answer li { padding: 12px 14px; }
+.search-top { margin-right: -6px; }

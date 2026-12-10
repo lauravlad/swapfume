@@ -61,7 +61,7 @@ Add `?demo=1` to any address (for example `https://swapfume.com/?demo=1`, or loc
 - **2026-11-26:** the big social update (branch `social-features`), compared against Facebook swap groups:
   - **Notifications:** a bell with an unread count and a Notifications page. Database triggers write them (messages, comments and replies, likes, @mentions, friend requests, swaps and gifts, reviews, meetups, pass-arounds, giveaways, invites, claims), so nothing depends on the app remembering. Emails about unseen activity through the `activity-email` Edge Function: at most one every 30 minutes, never for likes, with an on/off switch under Me. Migration 027.
   - **Real-time chat:** new messages, "Seen" and "typing…" arrive instantly (Supabase Realtime), plus photos in messages. Migration 028.
-  - **Pass-arounds and sample giveaways** (Community → Pass & give): one bottle travels a fixed route and comes home; each holder sees only the next person's address. Giveaways draw winners at random, then the host sends gifts. Migration 029.
+  - **Pass-arounds and sample giveaways** (Community → Giveaways, was Pass & give): one bottle travels a fixed route and comes home; each holder sees only the next person's address. Giveaways draw winners at random, then the host sends gifts. Migration 029.
   - **Interest groups:** eight starter groups plus member-made ones (up to 2 each), open across countries, each with its own feed. Migration 030.
   - **Sign in with Google/Apple** (off until set up, see README) and **invite links** (friends on joining). Migration 031.
   - **Richer posts:** up to 4 photos, polls, editing, replies to comments, @mentions, saved posts, admin-pinned posts, search for people and posts. Migration 032.
@@ -71,6 +71,24 @@ Add `?demo=1` to any address (for example `https://swapfume.com/?demo=1`, or loc
 
 - **2026-11-26 (later):** **wishlist alerts.** When a perfume becomes available to swap, members with it on their wishlist hear about it through the bell (and the activity email): same country or friends only, at most once per perfume per week, never between people who blocked each other; switch under Me. Migration 034 / `live-update/35_wishlist_alerts.sql`, tested on local Postgres (14 checks).
 - **Decided 2026-11-26:** no "Popular" feed for now. With few members a likes-ranked feed looks empty and rewards hauls, which goes against the mission. Pause new features, get real members using what's there, and simplify Community's 8 tabs before adding more.
+
+- **2026-12-10:** **ask for a gift**, **emails sent by the server**, and simpler navigation (branch `gift-requests`).
+  - **Ask as a gift:** members ask for one open-to-trade listing with nothing offered back (buttons on Matches, Browse, Discover and perfume pages; page `#/ask/<listing>`). The owner sees it under Swaps → "Gift requests for you" and taps **Give it** (a gift is created and accepted in one step: only the asker's address is shared, only the owner ships) or **Not this time** (the asker isn't notified; their request shows "Not this time"). Limits: 3 waiting requests per member, one per listing, and a switch under Me to stop requests. Migration 035 / `live-update/36_gift_requests.sql`, tested on local Postgres 16 (migrations 001–035 run in order, 035 runs twice without harm, 26 behaviour checks).
+  - **Matches** now say they're only suggestions, and each card offers Ask as a gift / Give a gift next to Propose a swap.
+  - **Server-sent emails:** `supabase/functions/notify-email` sends every activity email from a Database Webhook, so emails no longer depend on the other member's browser. The older `swap-email` and `activity-email` keep working alongside it; nothing is emailed twice.
+  - **Community:** 4 tabs (Feed, Discover, Meetups, Giveaways — was "Pass & give") plus **More** (Friends, Groups, Saved, Search), so nothing hides off the edge on phones; Search is also in the top bar. Members with fewer than 3 friends land on Discover first. Discover has the post box, an **Ask the community a question** button and a **Needs an answer** list (questions with no replies yet).
+
+## Turning on the 2026-12-10 update (in this order)
+
+1. **Database:** Supabase → SQL Editor → paste and run `supabase/live-update/36_gift_requests.sql`. Safe to run again. The current site keeps working with it.
+2. **Merge the code:** on GitHub, open the `gift-requests` branch → **Compare & pull request** → **Merge**. The site updates in a minute or two.
+3. **Server-sent emails** (until this is done, emails work as before):
+   1. Edge Functions → **Deploy a new function → Via Editor**, name it `notify-email`, paste `supabase/functions/notify-email/index.ts`, and turn **Verify JWT** off (the webhook proves itself with a secret instead). Deploy.
+   2. Edge Functions → **Secrets** → add `WEBHOOK_SECRET` with a long random text (a password generator is fine). `RESEND_API_KEY` is already there.
+   3. Database → **Webhooks** (in newer dashboards: Integrations → Database Webhooks) → **Create a new hook**: name `notify-email`, table `notifications`, event **Insert**, type **Supabase Edge Functions**, function `notify-email`, method POST, and add an HTTP header `x-webhook-secret` with the same text as the secret.
+   4. Test: from a second account, send yourself a message or a gift request, then check Edge Functions → notify-email → **Logs** (should say `sent`) and Resend → Emails.
+4. Once a few emails have arrived this way, you can set `SWAP_EMAIL_FUNCTION` and `ACTIVITY_EMAIL_FUNCTION` in `js/config.js` to `""` so browsers stop calling the old functions. Not required: nothing is emailed twice either way.
+5. iPhone app: needs a new build to get these screens.
 
 ## Turning on the 2026-11-26 update (in this order)
 
@@ -87,7 +105,8 @@ Add `?demo=1` to any address (for example `https://swapfume.com/?demo=1`, or loc
 2. Your own email sender (SMTP, e.g. Resend) before inviting people. Supabase's built-in sender only manages a few emails per hour.
 3. Lawyer review of the Privacy Policy and Terms (`js/legal.js`).
 4. iPhone app: free about 40 GB of disk, install Xcode, then the Apple Developer Program ($99/year). Steps are in README → "iPhone app".
-5. Later: Google Play (`npx cap add android`), and notifications for new swap proposals.
+5. Later: Google Play (`npx cap add android`).
+6. Restart the weekly artist style (themes/WEEKLY-STYLE-AGENT.md): the scheduled task that ran it no longer exists, so the site has stayed on Klimt since 2026-11-24.
 
 ## Catalog rules
 

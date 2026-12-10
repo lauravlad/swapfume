@@ -162,6 +162,21 @@
         if (!uid || !window.APP_CONFIG.SWAP_EMAIL_FUNCTION) return;
         try { await sb.functions.invoke(window.APP_CONFIG.SWAP_EMAIL_FUNCTION, { method: "POST", body: { swap_id: Number(swapId) } }); } catch (e) { /* ignore */ }
       },
+      // ---- Asking for a gift (migration 035) ----
+      async requestGift({ itemId, qty = 1, message = "", method = "mail" }) {
+        return check(await sb.rpc("request_gift", { p_item: Number(itemId), p_qty: Number(qty) || 1, p_message: message || "", p_method: method }));
+      },
+      async listGiftRequests() {
+        me();
+        return check(await sb.from("gift_requests").select(`*, requester:profiles!gift_requests_requester_id_fkey(${LITE}), owner:profiles!gift_requests_owner_id_fkey(${LITE}), perfume:perfumes(*)`)
+          .or(`requester_id.eq.${uid},owner_id.eq.${uid}`).order("created_at", { ascending: false }).limit(60));
+      },
+      async acceptGiftRequest(id) { return check(await sb.rpc("accept_gift_request", { p_request: Number(id) })); },
+      async declineGiftRequest(id) { check(await sb.rpc("decline_gift_request", { p_request: Number(id) })); },
+      async withdrawGiftRequest(id) { check(await sb.rpc("withdraw_gift_request", { p_request: Number(id) })); },
+      async setGiftRequestsOpen(on) {
+        return check(await sb.from("profiles").update({ gift_requests_open: !!on }).eq("id", me()).select().single());
+      },
       async setEmailNotifications(on) {
         return check(await sb.from("profiles").update({ email_notifications: !!on }).eq("id", me()).select().single());
       },
@@ -705,7 +720,7 @@
     };
     ["sendMessage", "commentPost", "sendFriendRequest", "respondFriendRequest", "respondSwap", "cancelSwap", "markShipped",
      "markReceived", "leaveReview", "joinEvent", "commentEvent", "cancelEvent", "openClaim", "resolveClaim",
-     "joinCircle", "startPassaround", "circleSent", "circleReceived", "drawGiveaway", "cancelCircle", "addItem", "updateItem"].forEach((k) => {
+     "joinCircle", "startPassaround", "circleSent", "circleReceived", "drawGiveaway", "cancelCircle", "addItem", "updateItem", "acceptGiftRequest"].forEach((k) => {
       const f = api[k];
       if (f) api[k] = async function (...a) { const r = await f.apply(this, a); nudgeEmails(); return r; };
     });

@@ -184,7 +184,7 @@
   }
 
   let db, api_refreshed = false;
-  let needNotifSeed = false;
+  let needNotifSeed = false, needGiftSeed = false;
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
     // Version 4 = the current catalog. Older demo data can't be mapped onto it, so start fresh.
@@ -210,6 +210,7 @@
     // and any catalog perfumes added since this demo data was made.
     if (!db.blocks) { db.blocks = []; changed = true; }
     if (!db.notifications) { needNotifSeed = true; changed = true; }
+    if (!db.giftRequests) { db.giftRequests = []; needGiftSeed = true; changed = true; }
     db.perfumes.forEach((p) => {
       if (!p.perfumers || (!p.perfumers.length && perfumersFor(p.brand, p.name).length)) { p.perfumers = perfumersFor(p.brand, p.name); changed = true; }
       if (p.rating_count === undefined) { p.rating_avg = null; p.rating_count = 0; changed = true; }
@@ -253,6 +254,7 @@
   }
   load();
   if (!db.notifications) needNotifSeed = true;
+  if (!db.giftRequests) { db.giftRequests = []; needGiftSeed = true; }
 
   let uid = null;
   try { uid = localStorage.getItem(SESSION) || null; } catch (e) {}
@@ -274,7 +276,20 @@
     if (kind === "mention" && db.notifications.some((n) => n.user_id === user && n.actor_id === actor && n.post_id === refs.post_id && Date.now() - new Date(n.created_at) < 6e4)) return;
     if (kind === "message") db.notifications = db.notifications.filter((n) => !(n.user_id === user && n.kind === "message" && n.thread_id === refs.thread_id && !n.read_at));
     db.notifications.push({ id: ++db.seq, user_id: user, actor_id: actor || null, kind, post_id: refs.post_id || null, swap_id: refs.swap_id || null,
-      thread_id: refs.thread_id || null, event_id: refs.event_id || null, circle_id: refs.circle_id || null, perfume_id: refs.perfume_id || null, item_id: refs.item_id || null, detail: String(detail || "").slice(0, 160), read_at: null, created_at: now() });
+      thread_id: refs.thread_id || null, event_id: refs.event_id || null, circle_id: refs.circle_id || null, perfume_id: refs.perfume_id || null, item_id: refs.item_id || null, request_id: refs.request_id || null, detail: String(detail || "").slice(0, 160), read_at: null, created_at: now() });
+  }
+  function ensureSeeds() {
+    if (needNotifSeed) { needNotifSeed = false; seedNotifications(); save(); }
+    if (needGiftSeed) { needGiftSeed = false; seedGiftRequest(); save(); }
+  }
+  // A sample gift request so the demo shows one: Noor asks Margaux for something she lists.
+  function seedGiftRequest() {
+    const item = db.items.find((i) => i.owner_id === "m-margaux" && i.tradeable && !i.is_hidden && i.size !== "full") || db.items.find((i) => i.owner_id === "m-margaux" && i.tradeable && !i.is_hidden);
+    if (!item || !prof("m-noor")) return;
+    const r = { id: ++db.seq, requester_id: "m-noor", owner_id: "m-margaux", item_id: item.id, perfume_id: item.perfume_id, size: item.size, volume_ml: item.volume_ml, quantity: 1,
+      message: "Hi! I've wanted to try this forever. Would you spare a little? I'd be so grateful 💐", method: "mail", status: "waiting", swap_id: null, created_at: daysAgo(0.1), answered_at: null };
+    db.giftRequests.push(r);
+    notify("m-margaux", "m-noor", "gift_request", { request_id: r.id }, `${perf(item.perfume_id)?.brand} ${perf(item.perfume_id)?.name}`);
   }
   // Groups (migration 030): the eight starter groups, with a few members and a post each in two of them.
   function groupsReady() {
@@ -600,6 +615,69 @@
         .sort(sort === "rating" ? byRating : byName).slice(0, limit));
     },
     async notifySwap() { /* the demo doesn't send emails */ },
+    // Asking for a gift: same rules as migration 035.
+    async requestGift({ itemId, qty = 1, message = "", method = "mail" }) {
+      active(); await tick();
+      db.giftRequests = db.giftRequests || [];
+      if (!["mail", "meetup"].includes(method)) fail("Choose mail or meeting in person.");
+      const i = db.items.find((x) => x.id === Number(itemId));
+      if (!i || !i.tradeable || i.is_hidden) fail("This perfume is not available right now.");
+      if (i.owner_id === uid) fail("This is your own perfume.");
+      const o = prof(i.owner_id);
+      if (!o || o.is_banned || o.gift_requests_open === false || blockedWith(i.owner_id)) fail("This member is not taking gift requests.");
+      const q = Math.max(1, Number(qty) || 1);
+      if (q > (i.quantity ?? 1)) fail(`They only have ${i.quantity ?? 1} of these.`);
+      if (method === "mail" && !db.addresses.find((a) => a.user_id === uid)) fail("Add your shipping address under Me first. It is only shared if they say yes.");
+      if (method === "meetup") {
+        const d = rawDistance(i.owner_id);
+        if (d == null) fail("Meeting in person needs both of you to add a ZIP code under Me.");
+        if (d > 20) fail("Meeting in person is for members 20 miles or less apart.");
+      }
+      if (db.giftRequests.some((r) => r.requester_id === uid && r.item_id === i.id && r.status === "waiting")) fail("You already asked for this one. Wait for their answer.");
+      if (db.giftRequests.filter((r) => r.requester_id === uid && r.status === "waiting").length >= 3) fail("You have 3 gift requests waiting for an answer. Wait for those first, or withdraw one.");
+      const r = { id: ++db.seq, requester_id: uid, owner_id: i.owner_id, item_id: i.id, perfume_id: i.perfume_id, size: i.size, volume_ml: i.volume_ml, quantity: q,
+        message: String(message || "").slice(0, 600), method, status: "waiting", swap_id: null, created_at: now(), answered_at: null };
+      db.giftRequests.push(r);
+      const p = perf(i.perfume_id); notify(i.owner_id, uid, "gift_request", { request_id: r.id }, `${p?.brand} ${p?.name}`);
+      save(); return r.id;
+    },
+    async listGiftRequests() {
+      me(); ensureSeeds();
+      return (db.giftRequests || []).filter((r) => r.requester_id === uid || r.owner_id === uid)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((r) => ({ ...clone(r), requester: lite(r.requester_id), owner: lite(r.owner_id), perfume: clone(perf(r.perfume_id)) }));
+    },
+    async acceptGiftRequest(id) {
+      active();
+      const r = (db.giftRequests || []).find((x) => x.id === Number(id));
+      if (!r || r.owner_id !== uid) fail("Only the owner can answer this request.");
+      if (r.status !== "waiting") fail("This request has already been answered.");
+      if (r.method === "mail" && !db.addresses.find((a) => a.user_id === r.requester_id)) fail("They removed their shipping address. Send them a message to sort it out.");
+      const swapId = await this.offerGift({ recipientId: r.requester_id, myItemIds: [r.item_id], message: r.message, method: r.method, qty: { [r.item_id]: r.quantity } });
+      const s = db.swaps.find((x) => x.id === swapId);
+      const it = db.items.find((y) => y.id === r.item_id);
+      if (!it || it.quantity < r.quantity) { db.swaps = db.swaps.filter((x) => x.id !== swapId); db.swapItems = db.swapItems.filter((x) => x.swap_id !== swapId); fail("Not enough left: it may have been swapped already."); }
+      it.quantity -= r.quantity; if (it.quantity <= 0) { it.quantity = 0; it.tradeable = false; }
+      s.status = "accepted"; s.updated_at = now();
+      db.notifications = (db.notifications || []).filter((n) => !(n.swap_id === swapId && ["gift", "swap_accepted"].includes(n.kind)));
+      r.status = "accepted"; r.swap_id = swapId; r.answered_at = now();
+      db.giftRequests.forEach((x) => { if (x.item_id === r.item_id && x.status === "waiting" && (!it.tradeable)) { x.status = "declined"; x.answered_at = now(); } });
+      const p = perf(r.perfume_id); notify(r.requester_id, uid, "gift_request_accepted", { request_id: r.id, swap_id: swapId }, `${p?.brand} ${p?.name}`);
+      save(); return swapId;
+    },
+    async declineGiftRequest(id) {
+      const r = (db.giftRequests || []).find((x) => x.id === Number(id));
+      if (!r || r.owner_id !== uid || r.status !== "waiting") fail("This request has already been answered.");
+      r.status = "declined"; r.answered_at = now();
+      db.notifications = (db.notifications || []).filter((n) => !(n.request_id === r.id && n.kind === "gift_request")); save();
+    },
+    async withdrawGiftRequest(id) {
+      const r = (db.giftRequests || []).find((x) => x.id === Number(id));
+      if (!r || r.requester_id !== uid || r.status !== "waiting") fail("This request can no longer be withdrawn.");
+      r.status = "withdrawn"; r.answered_at = now();
+      db.notifications = (db.notifications || []).filter((n) => !(n.request_id === r.id && n.kind === "gift_request")); save();
+    },
+    async setGiftRequestsOpen(on) { const p = prof(me()); p.gift_requests_open = !!on; save(); return clone(p); },
     async setEmailNotifications(on) { const p = prof(me()); p.email_notifications = !!on; save(); return clone(p); },
     // ---- Groups (same rules as migration 030) ----
     async listGroups() {
@@ -731,7 +809,7 @@
     async setCircleHidden(id, hidden) { adminOnly(); const c = db.circles.find((x) => x.id === Number(id)); if (c) { c.is_hidden = !!hidden; save(); } },
     // ---- Notifications (migration 027) ----
     async listNotifications({ limit = 60 } = {}) {
-      me(); if (needNotifSeed) { needNotifSeed = false; seedNotifications(); save(); }
+      me(); ensureSeeds();
       return (db.notifications || []).filter((n) => n.user_id === uid).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, limit).map((n) => {
         const post = n.post_id && db.posts.find((x) => x.id === n.post_id), ev = n.event_id && (db.events || []).find((x) => x.id === n.event_id), sw = n.swap_id && db.swaps.find((x) => x.id === n.swap_id);
         return { ...clone(n), actor: n.actor_id ? lite(n.actor_id) : null, post: post ? { id: post.id, body: post.body, kind: post.kind } : null,
@@ -741,7 +819,7 @@
       });
     },
     async unreadNotifications() {
-      if (!uid) return 0; if (needNotifSeed) { needNotifSeed = false; seedNotifications(); save(); }
+      if (!uid) return 0; ensureSeeds();
       return (db.notifications || []).filter((n) => n.user_id === uid && !n.read_at).length;
     },
     async markNotificationsRead(id = null) { me(); (db.notifications || []).forEach((n) => { if (n.user_id === uid && !n.read_at && (id == null || n.id === Number(id))) n.read_at = now(); }); save(); },
