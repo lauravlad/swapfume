@@ -1,137 +1,154 @@
 /* =====================================================================
-   SWAPFUME THEME: Vincent van Gogh (Saint-Rémy night skies)
-   Theme id: van-gogh · Started: 2026-12-11
+   SWAPFUME THEME: Katsushika Hokusai (woodblock waves)
+   Theme id: hokusai · Started: 2026-12-18
    This file is replaced every week by the style agent (themes/WEEKLY-STYLE-AGENT.md).
    It may only override design tokens and decoration; layout lives in styles.css.
    ===================================================================== */
-@import url("https://fonts.googleapis.com/css2?family=Young+Serif&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&display=swap");
 /* =====================================================================
-   VAN GOGH (2026-12-11): a night sky painted in thick, short strokes.
-   Deep cobalt ground, cream paint for text, sunflower yellow for anything
-   you can press, pale star-halo turquoise for secondary labels, and a
-   swirling sky of original impasto dashes (stars, a crescent moon, a cypress
-   and rolling hills) behind every page. Cards stay solid so text reads easily.
-   Headings: Young Serif (heavy, chunky 19th-century serif, like paint laid on
-   thick). Body text stays Inter. All text pairs 4.5:1+.
+   HOKUSAI (2026-12-18): the site as an Edo-period woodblock print.
+   Cool washi paper, sumi-indigo ink for text, Prussian blue (the imported
+   pigment that made his waves) for anything you can press, a vermilion
+   seal red used only in small places, and one original curling wave with
+   foam claws over a seigaiha sea behind every page. Flat colour, firm key
+   lines, no gloss. Headings: Shippori Mincho B1 (a Japanese Mincho face
+   carved like woodblock lettering). Body text stays Inter. All text 4.5:1+.
    ===================================================================== */
 :root, :root:not([data-theme]) {
-  --bg: #14204A;
-  --surface: #1C2C5E;
-  --surface-2: #253A72;
-  --ink: #F7EFD6;
-  --muted: #CED5EA;
-  --line: #34498A;
-  --line-strong: #5670B4;
-  --field: #111B40;
-  --field-line: #7D93CF;
-  --accent: #F5C431;
-  --accent-fill: #F2BC28;
-  --accent-fill-hover: #F7CF4E;
-  --accent-ink: #1A1505;
-  --accent-soft: #2E3A5C;
-  --accent-2: #F2BC28;
-  --teal: #A8E0CF;
-  --teal-deco: #6FB8A6;
-  --teal-soft: #1E3F52;
-  --saffron: #E8A92A;
-  --gold: #F5C431;
-  --gold-soft: #2A3458;
-  --gold-ink: #F9DC7A;
-  --champagne: #253A72;
-  --ok: #C8EDB4; --ok-soft: #1D3F2E;
-  --warn: #F9D57A; --warn-soft: #43391F;
-  --danger: #FFB8A6;
-  --ring: #FFE07A;
-  --sunflower: linear-gradient(160deg, #FADB6E 0%, #F2BC28 50%, #E3A21E 100%);
-  --strokes: repeating-linear-gradient(100deg, #F5C431 0 14px, transparent 14px 18px, #5B82D9 18px 34px, transparent 34px 38px, #9DBDEB 38px 46px, transparent 46px 50px, #3E63C8 50px 66px, transparent 66px 70px, #F7DA6A 70px 78px, transparent 78px 82px);
-  --shadow: 0 1px 2px rgba(4, 8, 26, .35), 0 12px 30px -14px rgba(4, 8, 26, .65);
-  --shadow-lift: 0 2px 4px rgba(4, 8, 26, .45), 0 22px 40px -18px rgba(245, 196, 49, .28);
-  --serif: "Young Serif", "Playfair Display", Georgia, serif;
-  color-scheme: dark;
+  /* primitives */
+  --washi: #F1EDE2;
+  --washi-light: #FBF9F3;
+  --washi-deep: #E7E0CF;
+  --sumi: #17202E;
+  --sumi-mid: #46505F;
+  --prussian: #1D4A72;
+  --prussian-deep: #163A5A;
+  --prussian-wash: #DDE7EF;
+  --sea-teal: #1E5C63;
+  --seal: #B23A2C;
+  --kasumi: #E6D3A8;
+  /* semantic */
+  --bg: #F1EDE2;
+  --surface: #FBF9F3;
+  --surface-2: #E9E3D3;
+  --ink: #17202E;
+  --muted: #46505F;
+  --line: #DDD5C2;
+  --line-strong: #B9AD94;
+  --field: #FFFEFA;
+  --field-line: #857A66;
+  --accent: #1D4A72;
+  --accent-fill: #1D4A72;
+  --accent-fill-hover: #163A5A;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #DDE7EF;
+  --accent-2: #B23A2C;
+  --teal: #1E5C63;
+  --teal-deco: #7FA6B5;
+  --teal-soft: #DCE8E6;
+  --saffron: #9FC0D6;
+  --gold: #8A6420;
+  --gold-soft: #F4EAD2;
+  --gold-ink: #5A3F10;
+  --champagne: #E9E3D3;
+  --ok: #2E6234; --ok-soft: #E0EDDA;
+  --warn: #7A4F06; --warn-soft: #F8ECCF;
+  --danger: #A3231F;
+  --ring: #B23A2C;
+  /* component */
+  --keyline: #2B3A4E;
+  --seigaiha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Cg fill='%23F1EDE2' stroke='%231D4A72' stroke-width='1.2'%3E%3Cpath d='M-12 12a12 12 0 0 1 24 0M12 12a12 12 0 0 1 24 0'/%3E%3Cpath d='M0 12a12 12 0 0 1 24 0'/%3E%3Cpath d='M5 12a7 7 0 0 1 14 0M9.5 12a2.5 2.5 0 0 1 5 0' fill='none' stroke='%235B87AE'/%3E%3C/g%3E%3C/svg%3E");
+  --shadow: 0 1px 0 rgba(23, 32, 46, .06), 0 10px 24px -16px rgba(22, 58, 90, .35);
+  --shadow-lift: 0 2px 0 rgba(23, 32, 46, .08), 0 20px 36px -18px rgba(29, 74, 114, .38);
+  --serif: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  color-scheme: light;
 }
 
-/* Night cobalt with a warm glow where the moon sits */
+/* Washi paper: a faint fibre texture and a pale sky wash at the top */
 body {
   background:
-    radial-gradient(760px 480px at 92% -6%, rgba(245, 196, 49, .14), transparent 62%),
-    radial-gradient(900px 600px at -10% 105%, rgba(63, 110, 68, .18), transparent 60%),
+    linear-gradient(180deg, rgba(201, 220, 230, .35), transparent 340px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cg stroke='%238C7A5A' stroke-opacity='.07' stroke-width='.8' fill='none' stroke-linecap='round'%3E%3Cpath d='M4 10q6 2 11 0'/%3E%3Cpath d='M30 4q5 3 9 1'/%3E%3Cpath d='M44 30q6-1 10 2'/%3E%3Cpath d='M12 44q4 2 9 1'/%3E%3Cpath d='M38 54q5-2 10 0'/%3E%3C/g%3E%3C/svg%3E"),
     var(--bg);
   background-attachment: fixed;
 }
-/* The swirling sky (icons/theme/van-gogh-bg.svg, original art), faint so text stays easy to read */
+/* The wave (icons/theme/hokusai-bg.svg, original art), faint so text stays easy to read */
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: url("../icons/theme/van-gogh-bg.svg?v=1") center 30% / cover no-repeat;
-  opacity: .26; }
+  background: url("../icons/theme/hokusai-bg.svg?v=1") 70% 100% / cover no-repeat;
+  opacity: .17; }
 @media (prefers-reduced-motion: no-preference) {
-  body::before { animation: sky-drift 22s ease-in-out infinite alternate; transform-origin: 55% 35%; }
+  body::before { animation: wave-swell 18s cubic-bezier(.45, .05, .55, .95) infinite alternate; transform-origin: 80% 100%; }
 }
-@keyframes sky-drift { from { opacity: .22; transform: rotate(0deg) scale(1.02); } to { opacity: .3; transform: rotate(.6deg) scale(1.035); } }
+@keyframes wave-swell { from { transform: translateY(0) scale(1.02); } to { transform: translateY(-10px) scale(1.035); } }
 
-/* Headings: chunky serif in cream, sunflower for the big ones */
-h1, h2, .wordmark { font-family: var(--serif); font-weight: 400; letter-spacing: .005em; }
-h1, .w-hero h1 em { color: var(--accent); -webkit-text-fill-color: currentColor; background: none; }
+/* Headings: carved Mincho in sumi ink; the hero emphasis in Prussian blue */
+h1, h2, .wordmark { font-family: var(--serif); font-weight: 800; letter-spacing: .01em; }
+h1 { color: var(--ink); }
+.w-hero h1 em { color: var(--accent); -webkit-text-fill-color: currentColor; background: none; font-style: normal; }
 h2 { color: var(--ink); }
 h3 { color: var(--ink); }
-h2::after { background: var(--strokes); height: 4px; width: 64px; border-radius: 2px; }
-.w-hero h1 em::after { background: var(--strokes); opacity: .9; height: .1em; border-radius: 2px; }
-.wordmark, .wordmark-tag { color: var(--accent); }
-.wordmark-tag { border-left-color: var(--line-strong); }
+h2::after { background: var(--seigaiha) left bottom / 24px 12px repeat-x; height: 12px; width: 72px; border-radius: 0; opacity: .9; }
+.w-hero h1 em::after { background: var(--saffron); opacity: .55; height: .14em; border-radius: 0; }
+.wordmark { color: var(--ink); }
+.wordmark-tag { color: var(--accent); border-left-color: var(--line-strong); }
 .eyebrow { color: var(--teal); }
 
-/* Top bar and tab bar: night blue with a thin strip of brushstrokes */
-.topbar { background: rgba(17, 27, 64, .93); border-bottom: 0; box-shadow: none; }
-.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--strokes); opacity: .8; }
-.tabbar { background: rgba(17, 27, 64, .96); border-top: 0; }
-.tabbar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--strokes); opacity: .8; }
-.topnav a.active { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line-strong); }
+/* Top bar and tab bar: paper with a seigaiha border, like the edge of a print */
+.topbar { background: rgba(241, 237, 226, .94); border-bottom: 0; box-shadow: none; }
+.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 6px; background: var(--seigaiha) left bottom / 12px 6px repeat-x; opacity: .75; }
+.tabbar { background: rgba(251, 249, 243, .97); border-top: 1px solid var(--line-strong); }
+.topnav a.active { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
 .tabbar a.active { color: var(--accent); }
-.dot { background: #E8603C; border-color: var(--bg); }
+.dot { background: var(--seal); border-color: var(--surface); }
 
-/* Cards and tiles: solid cobalt panels with a soft painted edge */
+/* Cards and tiles: flat paper with a firm key line, like a printed block */
 .card, .tile, .dlg, dialog, .note, .method, .post, .composer {
-  background: linear-gradient(180deg, #1F3166, #1A295A); border-color: #3A5196;
-  box-shadow: inset 0 1px 0 rgba(157, 189, 235, .08), var(--shadow);
+  background: var(--surface); border-color: #CFC4AC;
+  box-shadow: var(--shadow);
 }
 .tile .art { background:
-  radial-gradient(70% 55% at 50% 88%, color-mix(in srgb, var(--tint, #F2BC28) 38%, transparent), transparent 70%),
-  linear-gradient(180deg, #253A72 0%, color-mix(in srgb, var(--tint, #F2BC28) 14%, #253A72) 100%); }
-.tile .art svg, .hero-pic svg { filter: drop-shadow(0 10px 12px rgba(4, 8, 26, .55)); }
-.hero-pic img, .hero-pic svg { background: radial-gradient(110% 80% at 50% 100%, color-mix(in srgb, var(--tint, #F2BC28) 32%, #253A72), #1C2C5E 75%); }
+  radial-gradient(70% 55% at 50% 88%, color-mix(in srgb, var(--tint, #9FC0D6) 42%, transparent), transparent 70%),
+  linear-gradient(180deg, #F6F3EA 0%, color-mix(in srgb, var(--tint, #9FC0D6) 16%, #F6F3EA) 100%); }
+.tile .art svg, .hero-pic svg { filter: drop-shadow(0 10px 12px rgba(22, 58, 90, .22)); }
+.hero-pic img, .hero-pic svg { background: radial-gradient(110% 80% at 50% 100%, color-mix(in srgb, var(--tint, #9FC0D6) 36%, var(--surface)), var(--surface-2) 75%); }
 .fam { background: color-mix(in srgb, var(--tint, var(--surface-2)) 14%, var(--surface)); }
-.area-tiles img { filter: saturate(.85) brightness(.72) hue-rotate(-8deg); }
+.area-tiles img { filter: saturate(.8) contrast(1.02); }
 
-/* Buttons: sunflower yellow with dark text; secondary: outlined in yellow */
-.btn { background: var(--sunflower); color: var(--accent-ink); border-color: #C98C14; box-shadow: 0 8px 18px -10px rgba(245, 196, 49, .65), inset 0 1px 0 rgba(255, 246, 200, .55); }
-.btn:hover { background: var(--sunflower); filter: brightness(1.07); }
-.btn.secondary { background: rgba(20, 32, 74, .85); color: var(--accent); border-color: #A9811C; }
-.btn.secondary:hover { background: var(--surface-2); }
-.btn.ghost { background: transparent; color: var(--accent); }
-.btn.danger { background: #5C1E18; color: #FFD9D2; border-color: #8E3226; }
+/* Buttons: flat Prussian blue with white text; secondary: outlined in blue */
+.btn { background: var(--accent-fill); color: var(--accent-ink); border-color: var(--prussian-deep); box-shadow: 0 3px 0 var(--prussian-deep); transition: background-color 150ms ease, transform 120ms ease-out, box-shadow 120ms ease-out; }
+.btn:hover { background: var(--accent-fill-hover); }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--prussian-deep); }
+.btn.secondary { background: var(--surface); color: var(--accent); border-color: #7F9DB8; box-shadow: none; }
+.btn.secondary:hover { background: var(--accent-soft); }
+.btn.ghost { background: transparent; color: var(--accent); box-shadow: none; }
+.btn.danger { background: #FBE6E3; color: #8A1E1A; border-color: #E2A9A2; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .btn { transition: none; } .btn:active { transform: none; } }
 
 /* Fields */
 input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=date], select, textarea {
   background: var(--field); color: var(--ink); border-color: var(--field-line); }
-input::placeholder, textarea::placeholder { color: #A9B5DA; }
+input::placeholder, textarea::placeholder { color: #6B6556; }
 
 /* Pills and small parts */
 .pill { background: var(--surface-2); color: var(--ink); }
-.pill.grey { background: #253A72; color: var(--muted); }
+.pill.grey { background: #ECE6D8; color: var(--muted); }
 .pill.teal { background: var(--teal-soft); color: var(--teal); }
-.pill.qty, .toast, .skip { background: var(--sunflower); color: var(--accent-ink); }
+.pill.qty, .toast, .skip { background: var(--accent-fill); color: var(--accent-ink); }
 .msg.me .bubble { background: var(--accent-fill); color: var(--accent-ink); }
 .steps li.done .mark { color: var(--accent-ink); }
 .tile.selectable.on .check::after { border-color: var(--accent-ink); }
-.swap-summary { background: rgba(17, 27, 64, .96); color: var(--ink); box-shadow: inset 0 0 0 1px #3A5196, var(--shadow-lift); }
+.swap-summary { background: rgba(251, 249, 243, .97); color: var(--ink); box-shadow: inset 0 0 0 1px #CFC4AC, var(--shadow-lift); }
 code { background: var(--surface-2); color: var(--ink); }
 .tagsum .bar { background: var(--surface-2); }
 .demo-banner { background: var(--gold-soft); color: var(--gold-ink); border-bottom-color: var(--line); }
-.avatar { box-shadow: 0 0 0 2px #F2BC28, 0 4px 12px -4px rgba(4, 8, 26, .6); }
+.avatar { box-shadow: 0 0 0 2px var(--keyline), 0 4px 12px -6px rgba(22, 58, 90, .4); }
 .site-footer { color: var(--muted); }
 .site-footer a { color: var(--accent); }
-::selection { background: #3E63C8; color: #FFF8E0; }
+::selection { background: #C9DCE6; color: var(--ink); }
 
-/* Welcome page: portraits framed like a stretched canvas edge */
-.w-who { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px #F2BC28, 0 10px 26px -8px rgba(4, 8, 26, .8); }
-.w-who.l, .w-who.r { background: #F2BC28; }
-.w-pill { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line-strong); }
-.w-steps li { background: linear-gradient(180deg, #1F3166, #1A295A); border-color: #3A5196; }
+/* Welcome page: round portraits framed in key line and a vermilion seal ring */
+.w-who { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--keyline), 0 0 0 8px var(--bg), 0 0 0 9px #D9806C, 0 10px 24px -10px rgba(22, 58, 90, .45); }
+.w-who.l, .w-who.r { background: #F6F3EA; }
+.w-pill { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 1px #AFC4D6; }
+.w-steps li { background: var(--surface); border-color: #CFC4AC; }
+.w-steps li::before { font-family: var(--serif); }
