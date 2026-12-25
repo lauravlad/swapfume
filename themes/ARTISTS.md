@@ -15,7 +15,7 @@ Laura can reorder, add or delete rows at any time.
 | 2 | Pierre-Joseph Redouté | Botanical rose engravings, soft watercolour petals on cream paper | light | ✅ skipped 2026-11-24 (Laura) |
 | 3 | Vincent van Gogh | Swirling starry-night brushstrokes, cobalt and sunflower yellow | dark | ✅ 2026-12-11 |
 | 4 | Katsushika Hokusai | Woodblock waves, Prussian blue, foam curls, washi paper | light | ✅ 2026-12-18 |
-| 5 | Alphonse Mucha | Art Nouveau arches, flowing hair, halos, muted pastels | light | |
+| 5 | Alphonse Mucha | Art Nouveau arches, flowing hair, halos, muted pastels | light | ✅ 2026-12-25 |
 | 6 | Piet Mondrian | Primary-colour grid, black lines, white space | light | |
 | 7 | Edvard Munch | Wavy expressive skies in orange and deep blue | dark | |
 | 8 | Claude Monet | Water lilies, soft impressionist dabs of lilac and green | light | |
